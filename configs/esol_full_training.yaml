@@ -1,0 +1,107 @@
+# Configuration for full eSol dataset training with structures
+
+# Experiment configuration
+experiment:
+  name: "esol_full_training"
+  output_dir: "outputs"
+  seed: 42
+  save_frequency: 5  # Save checkpoint every 5 epochs
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  val_split: 0.1  # Split 10% of train for validation
+  batch_size: 8  # Batch size for training
+  num_workers: 4  # Number of dataloader workers
+  max_length: 512
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_optimized"
+
+# Model configuration
+model:
+  type: "diffusion_enhanced"  # or "simple"
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # Fixed: use encoder_name directly
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 250, 500, 750, 999]  # Fixed: use time_steps for feature extraction
+  feature_fusion: "attention"  # How to fuse multi-timestep features
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser configuration
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2 output dimension
+    num_heads: 8
+    num_layers: 3
+    dropout: 0.1
+    use_cross_attention: true  # Enable structure features
+  
+  # Regression head configuration
+  regression_hidden_dims: [480, 256, 128]  # Match ESM2 dimension
+  dropout: 0.1  # Fixed: use dropout instead of dropout_rate
+
+# Training configuration
+training:
+  num_epochs: 50
+  batch_size: 8
+  gradient_accumulation_steps: 4  # Effective batch size = 32
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  gradient_clip: 1.0
+  early_stopping:
+    enabled: true
+    patience: 10
+    min_delta: 0.001
+    mode: "max"  # For R2
+    metric: "r2"  # Monitor R2 score
+  
+  loss:
+    type: "mse"  # Options: mse, mae, huber
+    huber_delta: 1.0
+  
+  optimizer:
+    type: "AdamW"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  scheduler:
+    type: "cosine"  # Options: cosine, linear, constant
+    num_warmup_steps: 500
+    min_lr: 1e-6  # Add minimum learning rate
+  
+  use_amp: true  # Mixed precision training
+  seed: 42
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+
+# Logging configuration
+logging:
+  use_tensorboard: true  # Fixed: use_tensorboard instead of tensorboard
+  use_wandb: false  # Fixed: use_wandb instead of wandb
+
+# System configuration
+system:
+  num_workers: 4
+  device: "cuda"
+  distributed: false

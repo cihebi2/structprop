@@ -1,0 +1,125 @@
+# GPU 3: R²最大化配置
+# 目标: 提升预测与真实值的相关性，最大化R²
+
+model:
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  hidden_dim: 480  # Match ESM2-35M output dimension
+  num_heads: 10
+  
+  # 去噪器配置 - 5层带残差连接
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2-35M output dimension
+    num_heads: 8  # Fixed: Must divide hidden_dim*3 evenly (480*3=1440, 1440/(8*3)=60)
+    num_layers: 5  # 增加深度提升表达能力
+    dim_feedforward: 1920  # 4x hidden_dim
+    dropout: 0.1
+    activation: "gelu"
+    use_cross_attention: false  # No structure for eSol task
+    use_residual: true  # 残差连接增强信息流
+    use_layer_norm: true  # 层归一化
+    attention_type: "full"  # 完整注意力机制
+  
+  # 扩散配置
+  diffusion_config:
+    num_timesteps: 700  # 增加时间步提升细节
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # 时间步采样 - 更密集
+  time_steps: [0, 100, 200, 300, 400, 500, 600, 699]
+  feature_fusion: "attention"  # 注意力融合
+  
+  # LoRA配置
+  use_lora: true
+  lora_r: 32  # 增加LoRA秩
+  lora_alpha: 64
+  lora_dropout: 0.05
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  min_length: 5  # 最小序列长度
+  max_length: 900  # 99%覆盖率
+  batch_size: 3
+  num_workers: 4
+  
+  # 数据预处理 - 增强线性关系
+  normalize_targets: true
+  standardize_features: true  # 特征标准化
+  use_log_transform: false  # 保持线性关系
+
+training:
+  num_epochs: 40
+  learning_rate: 7e-5
+  weight_decay: 0.01
+  gradient_accumulation_steps: 11
+  
+  # 损失函数配置 - 组合MSE和相关性损失
+  loss_type: "combined"
+  loss_components:
+    mse: 0.6
+    pearson: 0.4  # 直接优化相关性
+  
+  # 优化器
+  optimizer: "adamw"
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1e-8
+  
+  # 学习率调度
+  scheduler: "cosine_annealing"
+  warmup_epochs: 5  # 更长预热
+  min_lr: 5e-7
+  
+  # 训练技巧
+  gradient_clip: 1.0
+  use_amp: true
+  
+  # 特征正则化
+  feature_regularization:
+    type: "layer_norm"
+    apply_to: ["encoder_output", "denoiser_output"]
+  
+  # 早停配置
+  early_stopping: true
+  early_stopping_patience: 15
+  early_stopping_metric: "r2"  # 直接监控R²
+  early_stopping_mode: "max"
+  
+  # 知识蒸馏（如果有预训练模型）
+  knowledge_distillation:
+    enabled: false  # 可选启用
+    teacher_path: null
+    temperature: 3.0
+    alpha: 0.3
+
+# Cross-validation settings
+cross_validation:
+  num_folds: 5
+  stratified: false  # For regression
+  shuffle: true  # Shuffle before splitting
+  random_state: 43
+
+experiment:
+  name: "esol_gpu3_r2_optimized"
+  project_name: "esol_solubility"
+  run_name: "gpu3_r2_optimized"
+  run_description: "R² optimization with Pearson loss"
+  output_dir: "outputs/gpu3_r2_optimized"
+  seed: 43
+  save_best_only: true
+  save_frequency: 5
+  eval_frequency: 1
+  
+  # 评估指标重点
+  primary_metrics: ["r2", "pearson", "rmse"]
+  log_interval: 50
+  
+  # 额外评估
+  compute_confidence: true  # 计算预测置信度
+  
+  # TensorBoard配置
+  use_tensorboard: true
+  log_gradients: true
+  log_attention_weights: true

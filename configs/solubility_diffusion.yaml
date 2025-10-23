@@ -1,0 +1,124 @@
+# Configuration for diffusion-enhanced solubility regression
+
+# Experiment settings
+experiment:
+  name: "esol_diffusion_regression"
+  description: "Protein solubility prediction with diffusion feature enhancement"
+  seed: 42
+  output_dir: "outputs/solubility"
+  save_frequency: 5  # Save checkpoint every N epochs
+  
+# Data settings
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  max_length: 512
+  min_length: 10
+  batch_size: 16
+  num_workers: 4
+  normalize_targets: false  # Whether to normalize solubility values
+  
+# Model settings
+model:
+  # Encoder settings
+  encoder_name: "facebook/esm2_t6_8M_UR50D"
+  freeze_encoder: false
+  use_lora: true
+  lora_config:
+    rank: 16
+    alpha: 32
+    dropout: 0.1
+  
+  # Diffusion settings
+  use_diffusion: true
+  use_lightweight_diffusion: false  # Set to true for faster training
+  time_steps: [0, 250, 500, 750, 999]  # Timesteps to extract features from (max is 999)
+  feature_fusion: "attention"  # Options: "concat", "mean", "attention"
+  
+  # Diffusion configuration
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"  # Options: "linear", "cosine", "sqrt"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser configuration
+  denoiser_config:
+    hidden_dim: 768
+    num_heads: 12
+    num_layers: 4
+    dropout: 0.1
+    use_cross_attention: false
+  
+  # Regression head
+  regression_hidden_dims: [512, 256, 128]
+  dropout: 0.2
+  predict_uncertainty: false  # Set to true for uncertainty estimation
+  
+  # Lightweight diffusion settings (if use_lightweight_diffusion is true)
+  diffusion_hidden_dim: 256
+  
+# Training settings
+training:
+  num_epochs: 100
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  warmup_steps: 500
+  gradient_clip: 1.0
+  
+  # Learning rate schedule
+  scheduler:
+    type: "cosine"  # Options: "cosine", "linear", "constant"
+    min_lr: 1e-6
+  
+  # Mixed precision training
+  use_amp: true
+  gradient_accumulation_steps: 2
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 10
+    metric: "r2"  # Primary metric: R² (coefficient of determination)
+    mode: "max"  # Maximize R²
+    # Alternative: use "rmse" with mode: "min" for RMSE-based early stopping
+  
+  # Loss function
+  loss:
+    type: "mse"  # Options: "mse", "mae", "huber"
+    huber_delta: 1.0  # For Huber loss
+  
+# Evaluation settings
+evaluation:
+  metrics:
+    - "mae"
+    - "mse"
+    - "rmse"
+    - "pearson"
+    - "spearman"
+    - "r2"
+  
+  # Visualization
+  plot_results: true
+  save_predictions: true
+  
+# Logging settings
+logging:
+  use_wandb: false
+  wandb_project: "structdiff-solubility"
+  wandb_entity: null
+  
+  use_tensorboard: true
+  tensorboard_dir: "outputs/solubility/tensorboard"
+  
+  log_frequency: 10  # Log every N steps
+  
+# Optimization settings
+optimization:
+  # Memory optimization
+  enable_checkpointing: false  # Gradient checkpointing
+  find_unused_parameters: false  # For DDP
+  
+  # Performance
+  benchmark: true  # Enable cudnn benchmark
+  deterministic: false  # Deterministic mode (slower but reproducible)

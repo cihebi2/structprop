@@ -1,0 +1,27 @@
+{
+  "num_samples": 100,
+  "train_samples": 60,
+  "val_samples": 20,
+  "test_samples": 20,
+  "split_ratios": {
+    "train": 0.6,
+    "val": 0.2,
+    "test": 0.2
+  },
+  "statistics": {
+    "solubility": {
+      "min": 0.04,
+      "max": 1.0,
+      "mean": 0.5288999999999999,
+      "std": 0.32103650001741907
+    },
+    "sequence_length": {
+      "min": 67,
+      "max": 394,
+      "mean": 238.0,
+      "std": 85.31877243193863
+    }
+  },
+  "random_seed": 42,
+  "source_file": "data/eSol_train.csv"
+}

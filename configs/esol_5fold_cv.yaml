@@ -1,0 +1,114 @@
+# Configuration for 5-fold cross-validation on full eSol dataset
+
+# Experiment configuration
+experiment:
+  name: "esol_5fold_cv"
+  output_dir: "outputs"
+  seed: 42
+  save_frequency: 5  # Save checkpoint every 5 epochs
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 4  # Reduced batch size for longer sequences
+  num_workers: 4  # Number of dataloader workers
+  max_length: 700  # Cover 95.8% of sequences to save memory
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_optimized"
+
+# Model configuration
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # ESM2 encoder
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 250, 500, 750, 999]  # Timesteps for feature extraction
+  feature_fusion: "attention"  # How to fuse multi-timestep features
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser configuration
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2 output dimension
+    num_heads: 8
+    num_layers: 3
+    dropout: 0.1
+    use_cross_attention: true  # Enable structure features
+  
+  # Regression head configuration
+  regression_hidden_dims: [480, 256, 128]  # Match ESM2 dimension
+  dropout: 0.1
+
+# Training configuration
+training:
+  num_epochs: 30  # Reduced epochs per fold for efficiency
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  gradient_accumulation_steps: 8  # Effective batch size = 32 (4*8)
+  gradient_clip: 1.0
+  
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 7  # Reduced patience for faster training
+    min_delta: 0.001
+    mode: "max"  # For R2
+    metric: "val_r2"  # Monitor validation R2
+  
+  # Loss configuration
+  loss:
+    type: "mse"  # Mean squared error
+    huber_delta: 1.0
+  
+  # Scheduler configuration
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+  
+  use_amp: true  # Mixed precision training
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false  # Don't stratify for regression
+  shuffle: true
+  random_state: 42
+  
+  # Fold-specific settings
+  save_fold_models: true  # Save each fold's best model
+  ensemble_method: "mean"  # How to combine predictions
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+  
+  # Ensemble evaluation
+  evaluate_ensemble: true
+  compare_individual_folds: true
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 10

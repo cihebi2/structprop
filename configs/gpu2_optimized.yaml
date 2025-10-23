@@ -1,0 +1,235 @@
+# Configuration for GPU 2: Optimized Baseline Model
+# Enhanced training strategies based on previous successful runs
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu2_optimized"
+  output_dir: "outputs/gpu2_optimized"
+  seed: 2024  # Different seed for diversity
+  save_frequency: 5  # Save every 5 epochs
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration  
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 4  # Moderate batch size
+  num_workers: 4  # Number of dataloader workers
+  max_length: 800  # Cover 98% of sequences (good balance)
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu2"
+  
+  # Data augmentation
+  augmentation:
+    enabled: true
+    sequence_masking:
+      enabled: true
+      mask_prob: 0.05  # Mask 5% of tokens
+      mask_token: "[MASK]"
+    noise_injection:
+      enabled: true
+      noise_level: 0.02  # Add small Gaussian noise
+    mixup:
+      enabled: true
+      alpha: 0.2  # Mixup coefficient
+
+# Model configuration - Optimized ESM2-35M
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # Standard 35M model
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 20  # Moderate rank
+  lora_alpha: 40
+  lora_dropout: 0.15  # Higher dropout for regularization
+  lora_target_modules: ["query", "value", "key"]  # Target all attention modules
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 150, 350, 550, 750, 950, 999]  # More timesteps
+  feature_fusion: "hierarchical"  # Hierarchical fusion
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.00015
+    beta_end: 0.018
+    prediction_type: "epsilon"  # Predict noise
+  
+  # Denoiser configuration - Optimized
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2-35M output dimension
+    num_heads: 8
+    num_layers: 3  # Standard depth
+    dropout: 0.15
+    use_cross_attention: true  # Enable structure features
+    attention_dropout: 0.12
+    ffn_multiplier: 3
+    use_layer_norm: true
+    use_residual: true
+  
+  # Regression head configuration - Enhanced
+  regression_hidden_dims: [480, 360, 240, 120, 60]  # Deeper head
+  dropout: 0.15
+  use_batch_norm: true
+  activation: "gelu"  # GELU activation
+  
+  # Ensemble internal models
+  ensemble_heads: 3  # Use 3 regression heads
+  ensemble_method: "mean"  # Average predictions
+
+# Training configuration - Advanced strategies
+training:
+  num_epochs: 35  # More epochs with early stopping
+  learning_rate: 8e-5  # Moderate learning rate
+  weight_decay: 0.012  # L2 regularization
+  gradient_accumulation_steps: 8  # Effective batch size = 32
+  gradient_clip: 1.0
+  
+  # Mixed loss function
+  loss:
+    type: "mixed"  # Use mixed loss
+    components:
+      mse:
+        weight: 0.7
+        reduction: "mean"
+      huber:
+        weight: 0.3
+        delta: 0.5
+    label_smoothing: 0.05  # Label smoothing
+  
+  # Advanced scheduler - Cosine Annealing with Warm Restarts
+  scheduler:
+    type: "cosine"  # Use standard cosine for compatibility
+    min_lr: 1e-6  # Minimum learning rate
+    warmup_steps: 200  # Initial warmup
+  
+  # Optimizer configuration
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.98]
+    eps: 1e-7
+    amsgrad: true  # Use AMSGrad variant
+  
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 10  # Longer patience
+    min_delta: 0.0005
+    mode: "max"  # For R2
+    metric: "val_r2"  # Monitor validation R2
+    restore_best: true  # Restore best weights
+  
+  # Exponential Moving Average
+  ema:
+    enabled: true
+    decay: 0.999
+    update_after_step: 100
+    update_every: 10
+  
+  # Stochastic Weight Averaging
+  swa:
+    enabled: true
+    start_epoch: 20
+    lr: 5e-5
+    anneal_epochs: 5
+  
+  use_amp: true  # Mixed precision training
+  
+  # Additional regularization
+  regularization:
+    dropout_schedule:  # Scheduled dropout
+      initial: 0.1
+      final: 0.2
+      warmup_epochs: 5
+    weight_noise:
+      enabled: true
+      std: 0.01
+    gradient_penalty:
+      enabled: false
+      lambda: 0.001
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false  # Don't stratify for regression
+  shuffle: true
+  random_state: 2024
+  
+  # Fold-specific settings
+  save_fold_models: true  # Save each fold's best model
+  ensemble_method: "weighted"  # Weighted ensemble
+  
+  # K-fold specific strategies
+  fold_specific_lr: true  # Adjust LR per fold
+  fold_lr_multipliers: [1.0, 0.9, 0.8, 0.9, 1.0]
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance", "max_error"]
+  save_predictions: true
+  plot_results: true
+  
+  # Ensemble evaluation
+  evaluate_ensemble: true
+  compare_individual_folds: true
+  
+  # Uncertainty estimation
+  uncertainty:
+    enabled: true
+    method: "dropout"  # MC Dropout
+    n_samples: 10
+  
+  # Statistical tests
+  statistical_tests:
+    enabled: true
+    tests: ["paired_t_test", "wilcoxon"]
+    baseline_model: "outputs/esol_5fold_cv_20250824_104255"
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 25
+  log_gradients: true
+  log_weights: false
+  
+  # Detailed logging
+  verbose: true
+  save_attention_maps: false
+  save_feature_maps: true
+  
+# GPU-specific configuration
+gpu:
+  device_id: 2  # Use GPU 2
+  fp16_opt_level: "O1"  # Conservative mixed precision
+  
+# Experimental features
+experimental:
+  use_gradient_checkpointing: false  # Not needed for 35M model
+  compile_model: false  # PyTorch 2.0 compile
+  use_flash_attention: false
+  
+  # Advanced techniques
+  knowledge_distillation:
+    enabled: false  # Can enable if teacher model available
+    teacher_path: null
+    temperature: 3.0
+    alpha: 0.3
+  
+  # Adversarial training
+  adversarial:
+    enabled: false
+    epsilon: 0.01
+    alpha: 0.005
+    
+  # Multi-task learning
+  multitask:
+    enabled: false
+    auxiliary_tasks: []

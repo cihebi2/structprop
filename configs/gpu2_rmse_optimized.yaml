@@ -1,0 +1,122 @@
+# GPU 2: RMSE最小化配置
+# 目标: 通过鲁棒损失和正则化减少RMSE
+
+model:
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  hidden_dim: 480
+  num_heads: 8
+  
+  # 去噪器配置 - 4层（已验证最优）
+  denoiser_config:
+    hidden_dim: 480  # Added missing hidden_dim
+    num_heads: 8  # Added missing num_heads
+    num_layers: 4
+    dim_feedforward: 1920
+    dropout: 0.08  # 较低dropout减少方差
+    activation: "gelu"
+    use_cross_attention: false  # No structure for eSol task
+    use_residual: true  # 残差连接
+    use_batch_norm: true  # 批归一化增强稳定性
+  
+  # 扩散配置
+  diffusion_config:
+    num_timesteps: 500
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # 时间步采样
+  time_steps: [0, 125, 250, 375, 499]
+  feature_fusion: "hierarchical"
+  
+  # LoRA配置
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  min_length: 5  # 最小序列长度
+  max_length: 900  # 99%覆盖率（已验证最优）
+  batch_size: 4
+  num_workers: 4
+  
+  # 数据预处理
+  normalize_targets: true  # 标准化目标值
+  remove_outliers: true  # 移除3σ外的异常值
+  outlier_std: 3.0
+
+training:
+  num_epochs: 35
+  learning_rate: 6e-5
+  weight_decay: 0.02  # 增强L2正则化
+  gradient_accumulation_steps: 8
+  
+  # 损失函数配置
+  loss_type: "huber"  # Huber损失对异常值鲁棒
+  huber_delta: 0.5
+  auxiliary_loss: "mae"
+  loss_weights:
+    main: 0.7
+    auxiliary: 0.3
+  
+  # 优化器
+  optimizer: "adamw"
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1e-8
+  
+  # 学习率调度
+  scheduler: "cosine_annealing_warm_restarts"
+  warmup_epochs: 3
+  min_lr: 1e-6
+  T_0: 10
+  T_mult: 1
+  
+  # 训练技巧
+  gradient_clip: 1.0
+  label_smoothing: 0.02
+  use_amp: true
+  
+  # EMA配置
+  use_ema: true
+  ema_decay: 0.9995
+  
+  # 早停配置
+  early_stopping: true
+  early_stopping_patience: 12
+  early_stopping_metric: "rmse"  # 直接监控RMSE
+  early_stopping_mode: "min"
+  
+  # 集成训练
+  ensemble_size: 3  # 训练3个不同初始化的模型
+  ensemble_seed_offset: 100
+
+# Cross-validation settings
+cross_validation:
+  num_folds: 5
+  stratified: false  # For regression
+  shuffle: true  # Shuffle before splitting
+  random_state: 42
+
+experiment:
+  name: "esol_gpu2_rmse_optimized"
+  project_name: "esol_solubility"
+  run_name: "gpu2_rmse_optimized"
+  run_description: "RMSE optimization with Huber loss"
+  output_dir: "outputs/gpu2_rmse_optimized"
+  seed: 42
+  save_best_only: true
+  save_frequency: 5
+  eval_frequency: 1
+  
+  # 评估指标重点
+  primary_metrics: ["rmse", "r2"]
+  log_interval: 50
+  
+  # TensorBoard配置
+  use_tensorboard: true
+  log_gradients: true
+  log_weights: false

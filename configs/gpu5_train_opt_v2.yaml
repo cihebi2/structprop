@@ -1,0 +1,112 @@
+# GPU 5: Training Strategy Optimization V2
+# Extended 50-epoch training with simple progressive strategy
+# Lightweight model for fast iteration
+
+experiment:
+  name: "esol_gpu5_train_opt_v2"
+  output_dir: "outputs/gpu5_train_opt_v2"
+  seed: 5555
+  save_frequency: 5
+  num_folds: 5
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 4
+  num_workers: 4
+  max_length: 1024
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu5"
+
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # Smaller model
+  use_diffusion: true
+  freeze_encoder: false
+  
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value"]
+  
+  time_steps: [0, 200, 500, 800, 999]
+  feature_fusion: "mean"  # Simple fusion
+  
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Lightweight 3-layer denoiser
+  denoiser_config:
+    hidden_dim: 320
+    num_heads: 8
+    num_layers: 3
+    dropout: 0.1
+    use_cross_attention: true
+    attention_dropout: 0.1
+    ffn_multiplier: 4
+  
+  regression_hidden_dims: [320, 256, 128]
+  dropout: 0.1
+  use_batch_norm: true
+
+training:
+  num_epochs: 50  # Extended training
+  learning_rate: 1.5e-4  # Higher initial LR
+  weight_decay: 0.01
+  gradient_accumulation_steps: 6
+  gradient_clip: 1.0
+  
+  early_stopping:
+    enabled: true
+    patience: 15
+    min_delta: 0.0003
+    mode: "max"
+    metric: "val_r2"
+  
+  loss:
+    type: "mse"  # Simple MSE loss
+  
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+    warmup_steps: 1000  # Longer warmup for 50 epochs
+  
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  use_amp: true
+
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 5555
+  save_fold_models: true
+  ensemble_method: "weighted"
+  ensemble_weights: "auto"
+
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 100
+
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 15
+
+gpu:
+  device_id: 5
+  fp16_opt_level: "O2"  # Aggressive mixed precision

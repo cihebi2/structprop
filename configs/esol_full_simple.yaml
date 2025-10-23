@@ -1,0 +1,107 @@
+# Configuration for full eSol dataset training
+# Using all available data and cached structures
+
+# Experiment settings
+experiment:
+  name: "esol_full_training"
+  description: "Full eSol dataset training with structures"
+  seed: 42
+  output_dir: "outputs"
+  save_frequency: 5  # Save checkpoint every 5 epochs
+  
+# Data settings
+data:
+  train_path: "data/eSol_train.csv"
+  val_path: null  # Will split from train
+  test_path: "data/eSol_test.csv"
+  val_split: 0.1  # Use 10% of train for validation
+  max_length: 512
+  min_length: 20
+  batch_size: 8
+  num_workers: 4
+  normalize_targets: false
+  
+  # Structure settings (now enabled with cached structures)
+  use_structures: true
+  structure_cache_dir: "cache/structures_optimized"
+  predict_missing_structures: false  # All structures are pre-cached
+  
+  # Data augmentation
+  augment_sequences: false  # Disable for initial training
+  mask_probability: 0.15
+  noise_std: 0.01
+
+# Model settings
+model:
+  # Encoder settings
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # 35M parameter model
+  encoder_hidden_size: 480
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  freeze_encoder: false
+  
+  # Model type and features
+  use_diffusion: true  # Enable diffusion features
+  use_structure_features: true
+  
+  # Diffusion settings
+  timesteps: [0, 250, 500, 750, 999]
+  diffusion_feature_dim: 256
+  
+  # Regression head
+  regression_hidden_dims: [512, 256, 128]
+  dropout: 0.1
+  
+  # Denoiser settings (for diffusion)
+  denoiser_config:
+    hidden_dim: 512
+    num_layers: 2
+    num_heads: 8
+    dropout: 0.1
+    use_cross_attention: false
+
+# Training settings
+training:
+  num_epochs: 50
+  learning_rate: 1e-4
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  gradient_clip: 1.0
+  gradient_accumulation_steps: 4  # Effective batch size = 32
+  
+  # Early stopping
+  early_stopping_patience: 10
+  early_stopping_min_delta: 0.001
+  early_stopping_mode: "max"  # For R2
+  
+  # Mixed precision
+  use_amp: true
+  
+  # Optimizer
+  optimizer: "AdamW"
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1e-8
+  
+  # Scheduler
+  scheduler:
+    type: "cosine"
+    num_warmup_steps: 500
+    min_lr: 1e-6
+  
+  # Loss
+  loss_type: "mse"
+  
+# Evaluation settings
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+  
+# Logging settings
+logging:
+  log_every_n_steps: 10
+  tensorboard: true
+  wandb: false

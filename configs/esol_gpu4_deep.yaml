@@ -1,0 +1,134 @@
+# Configuration for GPU 4: ESM2-35M with Deep Denoiser (6 layers)
+# This configuration uses a standard model with a deeper denoising network
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu4_deep_denoiser"
+  output_dir: "outputs/gpu4_deep"
+  seed: 123  # Different seed for diversity
+  save_frequency: 8  # Save every 8 epochs
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 3  # Moderate batch size
+  num_workers: 4  # Number of dataloader workers
+  max_length: 1024  # Use full data (100% coverage)
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu4"
+
+# Model configuration - ESM2-35M with deep denoiser
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # Standard 35M model
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 24  # Moderate rank
+  lora_alpha: 48
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 100, 300, 500, 700, 900, 999]  # Dense timestep sampling
+  feature_fusion: "attention"  # How to fuse multi-timestep features
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "linear"  # Try linear schedule
+    beta_start: 0.0001
+    beta_end: 0.025  # Slightly higher end value
+  
+  # Denoiser configuration - DEEP (6 layers)
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2-35M output dimension
+    num_heads: 8
+    num_layers: 6  # Deep denoiser for better feature extraction
+    dropout: 0.12
+    use_cross_attention: true  # Enable structure features
+    attention_dropout: 0.1  # Additional attention dropout
+    ffn_multiplier: 4  # Feedforward expansion factor
+  
+  # Regression head configuration
+  regression_hidden_dims: [480, 384, 256, 128, 64]  # Very deep regression head
+  dropout: 0.12
+  use_batch_norm: true  # Add batch normalization
+
+# Training configuration
+training:
+  num_epochs: 30  # Standard number of epochs
+  learning_rate: 8e-5  # Moderate learning rate
+  weight_decay: 0.015  # Slightly higher weight decay
+  gradient_accumulation_steps: 11  # Effective batch size = 33
+  gradient_clip: 0.8  # Tighter gradient clipping
+  
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 6
+    min_delta: 0.0008
+    mode: "max"  # For R2
+    metric: "val_r2"  # Monitor validation R2
+  
+  # Loss configuration
+  loss:
+    type: "huber"  # Use Huber loss for robustness
+    huber_delta: 0.5
+  
+  # Scheduler configuration
+  scheduler:
+    type: "polynomial"  # Try polynomial decay
+    power: 0.9
+    min_lr: 5e-7
+    warmup_steps: 300
+  
+  # Optimizer configuration
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.98]  # Slightly different betas
+    eps: 1e-6
+  
+  use_amp: true  # Mixed precision training
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false  # Don't stratify for regression
+  shuffle: true
+  random_state: 123  # Different seed
+  
+  # Fold-specific settings
+  save_fold_models: true  # Save each fold's best model
+  ensemble_method: "weighted"  # Weighted ensemble based on validation scores
+  ensemble_weights: "auto"  # Automatically compute weights
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  
+  # Ensemble evaluation
+  evaluate_ensemble: true
+  compare_individual_folds: true
+  bootstrap_confidence: true  # Compute confidence intervals
+  n_bootstrap: 100
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 30
+  
+# GPU-specific configuration
+gpu:
+  device_id: 4  # Use GPU 4
+  fp16_opt_level: "O1"  # Conservative mixed precision

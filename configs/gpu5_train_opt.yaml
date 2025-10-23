@@ -1,0 +1,233 @@
+# GPU 5: Training Strategy Optimization Configuration
+# Focus: Extended training with multi-stage strategy
+# 50 epochs with progressive optimization
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu5_train_opt"
+  output_dir: "outputs/gpu5_train_opt"
+  seed: 5555
+  save_frequency: 5
+  num_folds: 5
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 4
+  num_workers: 4
+  max_length: 1024
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu5"
+  
+  # Progressive augmentation
+  augmentation:
+    enabled: true
+    progressive: true  # Increase augmentation over time
+    
+    # Stage 1 (epochs 1-15): Light augmentation
+    stage1:
+      mixup_alpha: 0.2
+      cutmix_prob: 0.1
+      mask_ratio: 0.05
+      
+    # Stage 2 (epochs 16-35): Medium augmentation
+    stage2:
+      mixup_alpha: 0.3
+      cutmix_prob: 0.2
+      mask_ratio: 0.1
+      
+    # Stage 3 (epochs 36-50): Strong augmentation
+    stage3:
+      mixup_alpha: 0.4
+      cutmix_prob: 0.3
+      mask_ratio: 0.15
+
+# Model configuration - Lightweight for fast iteration
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # Smaller model
+  use_diffusion: true
+  freeze_encoder: false
+  
+  # LoRA configuration
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction
+  time_steps: [0, 200, 500, 800, 999]  # Fewer timesteps
+  feature_fusion: "weighted_sum"
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser - Lightweight
+  denoiser_config:
+    hidden_dim: 320  # Match ESM2-8M
+    num_heads: 8
+    num_layers: 3  # Very shallow
+    dropout: 0.1
+    use_cross_attention: true
+    attention_dropout: 0.1
+    ffn_multiplier: 4
+  
+  # Regression head
+  regression_hidden_dims: [320, 256, 128]
+  dropout: 0.1
+  use_batch_norm: true
+  
+  # Progressive dropout
+  progressive_dropout:
+    enabled: true
+    initial: 0.05
+    final: 0.2
+    warmup_epochs: 10
+
+# Training configuration - EXTENDED & MULTI-STAGE
+training:
+  num_epochs: 50  # Extended training
+  
+  # Multi-stage learning rates
+  stage_learning_rates:
+    enabled: true
+    stages:
+      # Stage 1: Warmup (epochs 1-10)
+      warmup:
+        epochs: [1, 10]
+        learning_rate: 5e-5
+        weight_decay: 0.005
+        
+      # Stage 2: Main training (epochs 11-35)
+      main:
+        epochs: [11, 35]
+        learning_rate: 1.5e-4
+        weight_decay: 0.01
+        
+      # Stage 3: Fine-tuning (epochs 36-50)
+      finetune:
+        epochs: [36, 50]
+        learning_rate: 3e-5
+        weight_decay: 0.02
+  
+  # Base configuration (overridden by stages)
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  gradient_accumulation_steps: 6  # Effective batch = 24
+  gradient_clip: 1.0
+  
+  # Adaptive gradient clipping
+  adaptive_clip:
+    enabled: true
+    percentile: 10
+    history_size: 100
+  
+  # Early stopping with stage awareness
+  early_stopping:
+    enabled: true
+    patience: 15  # Long patience for extended training
+    min_delta: 0.0003
+    mode: "max"
+    metric: "val_r2"
+    restore_best_weights: true
+    start_epoch: 20  # Don't stop too early
+  
+  # Loss configuration
+  loss:
+    type: "mse"  # Start with MSE, can switch to Huber later
+  
+  # Advanced scheduler
+  scheduler:
+    type: "cosine"
+    # Cosine annealing
+  
+  # Optimizer with momentum scheduling
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+    
+    # Momentum scheduling
+    momentum_schedule:
+      enabled: true
+      initial_momentum: 0.85
+      final_momentum: 0.95
+      warmup_epochs: 10
+  
+  # Mixed precision
+  use_amp: true
+  
+  # EMA with stage-aware decay
+  ema:
+    enabled: true
+    stage_decay:
+      stage1: 0.99
+      stage2: 0.995
+      stage3: 0.999
+  
+  # SWA (Stochastic Weight Averaging)
+  swa:
+    enabled: true
+    start_epoch: 35
+    lr: 1e-5
+    anneal_epochs: 5
+    
+  # Gradient noise for better generalization
+  gradient_noise:
+    enabled: true
+    eta: 0.01
+    gamma: 0.55
+    start_epoch: 15
+
+# Cross-validation
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 5555
+  save_fold_models: true
+  ensemble_method: "weighted"
+  
+  # Progressive ensemble
+  progressive_ensemble:
+    enabled: true
+    checkpoints: [20, 35, 50]  # Ensemble at multiple stages
+
+# Evaluation
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 100
+  
+  # Stage-wise evaluation
+  evaluate_stages: true
+  stage_checkpoints: [10, 20, 30, 40, 50]
+
+# Logging
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 15
+  
+  # Detailed logging
+  log_learning_rate: true
+  log_gradients: true
+  log_weights: false
+  log_stage_transitions: true
+
+# GPU configuration
+gpu:
+  device_id: 5
+  fp16_opt_level: "O2"  # More aggressive mixed precision

@@ -1,0 +1,21 @@
+Initial commit: StructDiff codebase upload
+
+This commit includes:
+- Complete StructDiff source code and modules
+- Configuration files for training and generation
+- Documentation and guides
+- Scripts for training, evaluation, and generation
+- Test files and utilities
+
+Excluded from this commit:
+- Model weights (*.pth, *.pt, *.ckpt)
+- Feature cache files (*.pkl, *.npy, *.h5)
+- Training outputs and logs
+- Large data files
+
+Version: StructDiff 8.0.0
+Date: 2025-10-23
+
+🤖 Generated with Claude Code (https://claude.com/claude-code)
+
+Co-Authored-By: Claude <noreply@anthropic.com>

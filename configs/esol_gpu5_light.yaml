@@ -1,0 +1,150 @@
+# Configuration for GPU 5: Lightweight ESM2-8M model for rapid experimentation
+# This configuration uses the smallest ESM2 model for fast iteration
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu5_lightweight"
+  output_dir: "outputs/gpu5_light"
+  seed: 456  # Different seed for diversity
+  save_frequency: 5  # Save frequently since training is fast
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 6  # Larger batch size due to smaller model
+  num_workers: 4  # Number of dataloader workers
+  max_length: 1024  # Use full data (100% coverage)
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu5"
+  
+  # Data augmentation for small model
+  augmentation:
+    enabled: true
+    noise_level: 0.05  # Add small noise to embeddings
+    dropout_prob: 0.1  # Random token dropout
+
+# Model configuration - Lightweight ESM2-8M
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # Smallest 8M parameter model
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 8  # Lower rank for small model
+  lora_alpha: 16
+  lora_dropout: 0.05  # Lower dropout for small model
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 166, 333, 499]  # Fewer timesteps for speed (must be < num_timesteps)
+  feature_fusion: "concat"  # Simple concatenation for speed
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 500  # Fewer timesteps for faster training
+    noise_schedule: "sqrt"  # Try sqrt schedule
+    beta_start: 0.0002
+    beta_end: 0.015
+  
+  # Denoiser configuration - Lightweight
+  denoiser_config:
+    hidden_dim: 320  # Match ESM2-8M output dimension
+    num_heads: 4  # Fewer attention heads
+    num_layers: 2  # Very shallow for speed
+    dropout: 0.08
+    use_cross_attention: false  # Disable for speed
+    ffn_multiplier: 2  # Smaller feedforward expansion
+  
+  # Regression head configuration - Simple
+  regression_hidden_dims: [320, 160]  # Shallow regression head
+  dropout: 0.08
+  use_batch_norm: false  # Skip batch norm for simplicity
+
+# Training configuration - Fast iteration
+training:
+  num_epochs: 40  # More epochs since model is small and fast
+  learning_rate: 2e-4  # Higher LR for small model
+  weight_decay: 0.005  # Lower weight decay
+  gradient_accumulation_steps: 6  # Effective batch size = 36
+  gradient_clip: 1.5  # Looser gradient clipping
+  
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 10  # Longer patience since training is fast
+    min_delta: 0.0005
+    mode: "max"  # For R2
+    metric: "val_r2"  # Monitor validation R2
+  
+  # Loss configuration
+  loss:
+    type: "mse"  # Simple MSE loss
+    label_smoothing: 0.05  # Add label smoothing
+  
+  # Scheduler configuration
+  scheduler:
+    type: "step"  # Simple step decay
+    step_size: 10
+    gamma: 0.5
+    min_lr: 1e-5
+  
+  # Optimizer configuration
+  optimizer:
+    type: "adam"  # Use Adam instead of AdamW for speed
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  use_amp: false  # Disable AMP for small model (not needed)
+  
+  # Regularization
+  regularization:
+    l2_lambda: 0.001
+    dropout_rate: 0.1
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false  # Don't stratify for regression
+  shuffle: true
+  random_state: 456  # Different seed
+  
+  # Fold-specific settings
+  save_fold_models: true  # Save each fold's best model
+  ensemble_method: "median"  # Use median for robustness
+  
+  # Fast evaluation during training
+  eval_frequency: 2  # Evaluate every 2 epochs
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson"]  # Fewer metrics for speed
+  save_predictions: true
+  plot_results: false  # Skip plotting for speed
+  
+  # Ensemble evaluation
+  evaluate_ensemble: true
+  compare_individual_folds: false  # Skip individual comparison
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 20  # Frequent logging since training is fast
+  
+# GPU-specific configuration
+gpu:
+  device_id: 5  # Use GPU 5
+  fp16_opt_level: "O0"  # No mixed precision for small model
+  
+# Experimental features for small model
+experimental:
+  use_gradient_checkpointing: false  # Not needed for small model
+  compile_model: true  # Try torch.compile for speed
+  use_flash_attention: false  # Not worth it for small model

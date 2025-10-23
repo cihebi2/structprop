@@ -1,0 +1,143 @@
+# GPU 4: R²和RMSE平衡优化配置
+# 目标: 同时优化R²和RMSE，达到最佳综合性能
+
+model:
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  hidden_dim: 480
+  num_heads: 8
+  
+  # 去噪器配置 - 4层（验证最优）+ 增强
+  denoiser_config:
+    hidden_dim: 480  # Added missing hidden_dim
+    num_heads: 8  # Added missing num_heads
+    num_layers: 4
+    dim_feedforward: 1920
+    dropout: 0.05  # 降低dropout减少方差
+    activation: "gelu"
+    use_cross_attention: false  # No structure for eSol task
+    use_residual: true
+    use_batch_norm: false  # 使用layer norm代替
+    use_layer_norm: true
+    skip_connections: true  # 跳跃连接
+  
+  # 扩散配置
+  diffusion_config:
+    num_timesteps: 600
+    noise_schedule: "linear"  # 测试线性调度
+    beta_start: 0.0001
+    beta_end: 0.015  # 略低的最终噪声
+  
+  # 时间步采样
+  time_steps: [0, 150, 300, 450, 599]
+  feature_fusion: "weighted"  # 加权融合
+  fusion_weights_learnable: true
+  
+  # LoRA配置
+  use_lora: true
+  lora_r: 24
+  lora_alpha: 48
+  lora_dropout: 0.05
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  min_length: 5  # 最小序列长度
+  max_length: 950  # 略高覆盖率测试
+  batch_size: 3
+  num_workers: 4
+  
+  # 数据预处理
+  normalize_targets: true
+  remove_outliers: true
+  outlier_std: 2.5  # 更严格的异常值过滤
+  augmentation:
+    mask_prob: 0.05  # 随机mask增强
+    noise_std: 0.01  # 轻微噪声注入
+
+training:
+  num_epochs: 35
+  learning_rate: 5e-5
+  weight_decay: 0.015
+  gradient_accumulation_steps: 11
+  
+  # 混合损失函数
+  loss_type: "weighted_combination"
+  loss_components:
+    mse: 0.5
+    mae: 0.3
+    huber: 0.2
+  huber_delta: 1.0
+  
+  # 自定义评估指标（R²和RMSE组合）
+  custom_metric: "r2_rmse_combined"
+  metric_weights:
+    r2: 0.5  # R²权重
+    rmse: -0.5  # RMSE权重（负值因为要最小化）
+  
+  # 优化器
+  optimizer: "adamw"
+  adam_beta1: 0.9
+  adam_beta2: 0.98  # 略低的beta2
+  adam_epsilon: 1e-8
+  
+  # 学习率调度 - 平滑衰减
+  scheduler: "polynomial"
+  warmup_epochs: 4
+  power: 0.9
+  min_lr: 1e-6
+  
+  # 训练技巧
+  gradient_clip: 0.5  # 更严格的梯度裁剪
+  label_smoothing: 0.01
+  use_amp: true
+  
+  # 正则化策略
+  regularization:
+    dropout_schedule: "linear_decrease"  # 逐渐降低dropout
+    initial_dropout: 0.1
+    final_dropout: 0.02
+  
+  # 早停配置 - 基于组合指标
+  early_stopping: true
+  early_stopping_patience: 15
+  early_stopping_metric: "combined"  # R²-RMSE组合
+  early_stopping_mode: "max"
+  
+  # 模型平均
+  model_averaging:
+    enabled: true
+    start_epoch: 20
+    update_frequency: 2
+
+# Cross-validation settings
+cross_validation:
+  num_folds: 5
+  stratified: false  # For regression
+  shuffle: true  # Shuffle before splitting
+  random_state: 44
+
+experiment:
+  name: "esol_gpu4_balanced"
+  project_name: "esol_solubility"
+  run_name: "gpu4_balanced"
+  run_description: "Balanced R² and RMSE optimization"
+  output_dir: "outputs/gpu4_balanced"
+  seed: 44
+  save_best_only: true
+  save_frequency: 5
+  eval_frequency: 1
+  
+  # 评估指标 - 平衡关注
+  primary_metrics: ["r2", "rmse", "mae", "pearson"]
+  log_interval: 50
+  
+  # 详细评估
+  detailed_evaluation:
+    compute_residuals: true
+    plot_predictions: true
+    error_analysis: true
+  
+  # TensorBoard配置
+  use_tensorboard: true
+  log_gradients: true
+  log_learning_rate: true

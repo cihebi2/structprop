@@ -1,0 +1,116 @@
+# GPU 2: Architecture Optimization Configuration V2
+# Simplified version with only supported features
+# Focus: 4-layer denoiser architecture
+
+experiment:
+  name: "esol_gpu2_arch_opt_v2"
+  output_dir: "outputs/gpu2_arch_opt_v2"
+  seed: 2024
+  save_frequency: 5
+  num_folds: 5
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 4
+  num_workers: 4
+  max_length: 1024
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu2"
+
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  use_diffusion: true
+  freeze_encoder: false
+  
+  # LoRA configuration
+  use_lora: true
+  lora_r: 32
+  lora_alpha: 64
+  lora_dropout: 0.15
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion settings
+  time_steps: [0, 50, 150, 350, 650, 999]
+  feature_fusion: "attention"
+  
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # 4-layer denoiser (optimized)
+  denoiser_config:
+    hidden_dim: 480  # Must match ESM2-35M output dimension
+    num_heads: 8
+    num_layers: 4  # Reduced from 6
+    dropout: 0.15
+    use_cross_attention: true
+    attention_dropout: 0.15
+    ffn_multiplier: 4
+  
+  # Regression head
+  regression_hidden_dims: [480, 384, 256, 128]
+  dropout: 0.15
+  use_batch_norm: true
+
+training:
+  num_epochs: 40
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  gradient_accumulation_steps: 8
+  gradient_clip: 0.5
+  
+  early_stopping:
+    enabled: true
+    patience: 10
+    min_delta: 0.0005
+    mode: "max"
+    metric: "val_r2"
+  
+  loss:
+    type: "huber"
+    huber_delta: 0.5
+  
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+    warmup_steps: 500
+  
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  use_amp: true
+
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 2024
+  save_fold_models: true
+  ensemble_method: "weighted"
+  ensemble_weights: "auto"
+
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 100
+
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 20
+
+gpu:
+  device_id: 2
+  fp16_opt_level: "O1"

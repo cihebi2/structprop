@@ -1,0 +1,165 @@
+# Configuration for 100-sequence test workflow
+# Optimized for small dataset training
+
+# Experiment settings
+experiment:
+  name: "test_100_sequences"
+  description: "Complete workflow test with 100 protein sequences"
+  seed: 42
+  output_dir: "outputs/test_100"
+  save_frequency: 5  # Save checkpoint every 5 epochs
+  
+# Data settings
+data:
+  train_path: "data/test_100/train.csv"
+  val_path: "data/test_100/val.csv"  # Validation set for monitoring
+  test_path: "data/test_100/test.csv"
+  max_length: 400  # Adjusted for test dataset
+  min_length: 50
+  batch_size: 4  # Small batch size for 60 training samples
+  num_workers: 4
+  normalize_targets: false
+  
+  # Structure settings
+  use_structures: false  # Temporarily disable for quick test
+  structure_cache_dir: "cache/structures_test_100"
+  predict_missing_structures: false  # Don't predict during training
+  
+  # Data augmentation (important for small dataset)
+  augment_sequences: true
+  mask_probability: 0.1  # Lower masking for small dataset
+  noise_std: 0.005  # Small noise
+  
+# Model settings
+model:
+  # Use smaller model for faster training
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # 8M parameter model
+  freeze_encoder: false  # Fine-tune everything
+  use_lora: true  # Use LoRA for efficiency
+  lora_config:
+    rank: 8  # Smaller rank for small dataset
+    alpha: 16
+    dropout: 0.3  # Higher dropout for regularization
+  
+  # Simplified diffusion settings
+  use_diffusion: true
+  use_lightweight_diffusion: true  # Use lightweight version for speed
+  time_steps: [0, 500, 999]  # Fewer timesteps
+  feature_fusion: "mean"  # Simple fusion
+  
+  # Lightweight diffusion configuration
+  diffusion_hidden_dim: 128  # Smaller hidden dimension
+  
+  # Diffusion configuration
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "linear"  # Simpler schedule
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser configuration (simplified)
+  denoiser_config:
+    hidden_dim: 256  # Smaller dimension
+    num_heads: 8
+    num_layers: 2  # Fewer layers
+    dropout: 0.3
+    use_cross_attention: false
+  
+  # Regression head (smaller)
+  regression_hidden_dims: [256, 128, 64]
+  dropout: 0.3  # Higher dropout
+  predict_uncertainty: false
+  
+# Training settings
+training:
+  num_epochs: 20  # Full training with 20 epochs
+  learning_rate: 5e-5  # Lower learning rate
+  weight_decay: 0.05  # Higher weight decay for regularization
+  warmup_steps: 100  # Quick warmup
+  gradient_clip: 0.5  # Aggressive clipping
+  
+  # Learning rate schedule
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+  
+  # Mixed precision training
+  use_amp: true
+  gradient_accumulation_steps: 4  # Simulate batch size of 16
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 10
+    metric: "val_r2"  # Use validation R²
+    mode: "max"
+    min_delta: 0.001  # Minimum improvement
+  
+  # Validation
+  validate_every_n_epochs: 1  # Validate every epoch
+  
+  # Loss function
+  loss:
+    type: "mse"
+  
+# Evaluation settings
+evaluation:
+  metrics:
+    - "r2"
+    - "rmse"
+    - "mae"
+    - "pearson"
+    - "spearman"
+    - "mse"
+  
+  # Visualization
+  plot_results: true
+  save_predictions: true
+  
+  # Evaluation on validation set during training
+  eval_on_val: true
+  
+# Logging settings
+logging:
+  use_wandb: false
+  use_tensorboard: true
+  tensorboard_dir: "outputs/test_100/tensorboard"
+  log_frequency: 5  # Log every 5 steps
+  
+  # Detailed logging for debugging
+  log_gradients: true
+  log_weights: false  # Too verbose
+  log_learning_rate: true
+  
+# Optimization settings
+optimization:
+  # Memory optimization
+  enable_checkpointing: false
+  find_unused_parameters: false
+  
+  # Performance
+  benchmark: true
+  deterministic: true  # For reproducibility in test
+
+# Test-specific settings
+test_settings:
+  # Auto-evaluate on test set after training
+  auto_evaluate: true
+  
+  # Save all intermediate results
+  save_all_checkpoints: false  # Save space
+  save_best_only: true
+  
+  # Generate comprehensive report
+  generate_report: true
+  report_format: "html"  # html or pdf
+  
+  # Prediction analysis
+  analyze_predictions: true
+  analyze_by_length: true
+  analyze_by_solubility: true
+  
+# Resource limits (for testing)
+resource_limits:
+  max_memory_gb: 8  # Limit GPU memory usage
+  timeout_minutes: 60  # Maximum training time

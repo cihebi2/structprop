@@ -1,0 +1,40 @@
+2025-08-23 20:05:17,686 - __main__ - INFO - ============================================================
+2025-08-23 20:05:17,686 - __main__ - INFO - ENHANCED TRAINING SYSTEM
+2025-08-23 20:05:17,686 - __main__ - INFO - ============================================================
+2025-08-23 20:05:17,687 - __main__ - INFO - Experiment: test_100_sequences_20250823_200517
+2025-08-23 20:05:17,687 - __main__ - INFO - Output directory: outputs/test_100/test_100_sequences_20250823_200517
+2025-08-23 20:05:17,717 - __main__ - INFO - Using device: cuda
+2025-08-23 20:05:17,790 - __main__ - INFO - GPU: NVIDIA GeForce RTX 4090
+2025-08-23 20:05:17,790 - __main__ - INFO - GPU Memory: 25.4 GB
+2025-08-23 20:05:17,796 - __main__ - INFO - Loading data...
+2025-08-23 20:05:17,796 - structdiff.data.esol_dataset_enhanced - INFO - Loading tokenizer: facebook/esm2_t6_8M_UR50D
+2025-08-23 20:05:18,747 - structdiff.data.esol_dataset_enhanced - INFO - Loading ESol dataset from data/test_100/train.csv
+2025-08-23 20:05:18,752 - structdiff.data.esol_dataset_enhanced - INFO - Filtered sequences: 60 -> 60
+2025-08-23 20:05:18,753 - structdiff.data.esol_dataset_enhanced - INFO - Solubility statistics: mean=0.529, std=0.320
+2025-08-23 20:05:18,753 - structdiff.data.esol_dataset_enhanced - INFO - Loading tokenizer: facebook/esm2_t6_8M_UR50D
+2025-08-23 20:05:19,126 - structdiff.data.esol_dataset_enhanced - INFO - Loading ESol dataset from data/test_100/test.csv
+2025-08-23 20:05:19,134 - structdiff.data.esol_dataset_enhanced - INFO - Filtered sequences: 20 -> 20
+2025-08-23 20:05:19,135 - structdiff.data.esol_dataset_enhanced - INFO - Solubility statistics: mean=0.526, std=0.293
+2025-08-23 20:05:19,136 - structdiff.data.esol_dataset_enhanced - INFO - Created enhanced dataloaders: train=15 batches, test=5 batches
+2025-08-23 20:05:19,137 - __main__ - INFO - Dataset Statistics:
+2025-08-23 20:05:19,137 - __main__ - INFO -   Train: 60 samples
+2025-08-23 20:05:19,137 - __main__ - INFO -   Test: 20 samples
+2025-08-23 20:05:19,137 - __main__ - INFO -   Solubility range: [0.040, 1.000]
+2025-08-23 20:05:19,137 - __main__ - INFO - Creating model...
+2025-08-23 20:05:19,138 - structdiff.models.diffusion_regressor - INFO - Loading sequence encoder: facebook/esm2_t6_8M_UR50D
+Some weights of EsmModel were not initialized from the model checkpoint at facebook/esm2_t6_8M_UR50D and are newly initialized: ['esm.pooler.dense.bias', 'esm.pooler.dense.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+2025-08-23 20:05:20,554 - structdiff.models.lora - INFO - Applied LoRA to 0 modules
+2025-08-23 20:05:20,555 - structdiff.models.lora - INFO - Trainable parameters: 7,840,121 / 7,840,121 (100.00%)
+2025-08-23 20:05:20,555 - structdiff.models.diffusion_regressor - INFO - Applied LoRA to 0 modules
+2025-08-23 20:05:20,560 - structdiff.models.feature_extractor - INFO - Initialized LightweightDiffusionExtractor with 3 timesteps
+2025-08-23 20:05:20,560 - structdiff.models.diffusion_regressor - INFO - Using lightweight diffusion extractor
+2025-08-23 20:05:20,565 - structdiff.models.diffusion_regressor - INFO - Model initialized with 8,315,386 parameters
+2025-08-23 20:05:20,566 - structdiff.models.diffusion_regressor - INFO - Trainable parameters: 8,315,386
+2025-08-23 20:05:20,566 - structdiff.models.diffusion_regressor - INFO - Using diffusion: True
+2025-08-23 20:05:20,566 - structdiff.models.diffusion_regressor - INFO - Predicting uncertainty: False
+2025-08-23 20:05:20,705 - __main__ - INFO - Model parameters: 8,315,386 total, 8,315,386 trainable
+2025-08-23 20:05:20,706 - __main__ - INFO - Starting training...
+2025-08-23 20:05:20,706 - __main__ - INFO - 
+Epoch 1/50
+Training:   0%|          | 0/15 [00:00<?, ?it/s]Training:   0%|          | 0/15 [00:00<?, ?it/s, loss=0.1304, avg_loss=0.1304, grad_norm=N/A]Training:   7%|▋         | 1/15 [00:01<00:25,  1.85s/it, loss=0.1304, avg_loss=0.1304, grad_norm=N/A]Training:   7%|▋         | 1/15 [00:01<00:25,  1.85s/it, loss=0.0821, avg_loss=0.1063, grad_norm=N/A]Training:  13%|█▎        | 2/15 [00:02<00:18,  1.42s/it, loss=0.0821, avg_loss=0.1063, grad_norm=N/A]Training:  13%|█▎        | 2/15 [00:03<00:18,  1.42s/it, loss=0.0795, avg_loss=0.0974, grad_norm=N/A]

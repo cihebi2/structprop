@@ -1,0 +1,272 @@
+# Configuration for GPU 5: Fast Experimentation Platform
+# Lightweight model for rapid iteration and A/B testing
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu5_fast_experiments"
+  output_dir: "outputs/gpu5_experiments"
+  seed: 999  # Different seed
+  save_frequency: 10  # Save less frequently for speed
+  num_folds: 5  # 5-fold cross-validation
+  
+  # Experiment tracking
+  experiment_id: "exp_001"  # Unique ID for each experiment
+  experiment_type: "feature_fusion"  # Current experiment focus
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 8  # Larger batch for small model
+  num_workers: 4
+  max_length: 600  # Shorter sequences for faster training
+  min_length: 20
+  normalize_targets: false
+  use_structures: false  # Disable for speed in initial experiments
+  
+  # Fast data loading
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 2
+
+# Model configuration - Lightweight ESM2-8M
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # Smallest model
+  use_diffusion: true
+  freeze_encoder: false
+  
+  # Minimal LoRA for speed
+  use_lora: true
+  lora_r: 4  # Very low rank
+  lora_alpha: 8
+  lora_dropout: 0.05
+  lora_target_modules: ["query", "value"]
+  
+  # EXPERIMENT 1: Feature Fusion Methods
+  # Uncomment one at a time for A/B testing
+  
+  # Option A: Concatenation
+  time_steps: [0, 166, 333, 499]  # Must be < num_timesteps (500)
+  feature_fusion: "concat"
+  
+  # Option B: Attention-based
+  # time_steps: [0, 333, 666, 999]
+  # feature_fusion: "attention"
+  
+  # Option C: Gated fusion
+  # time_steps: [0, 333, 666, 999]  
+  # feature_fusion: "gated"
+  
+  # Option D: Hierarchical
+  # time_steps: [0, 250, 500, 750, 999]
+  # feature_fusion: "hierarchical"
+  
+  # Diffusion settings - Fast
+  diffusion_config:
+    num_timesteps: 500  # Fewer timesteps
+    noise_schedule: "linear"  # Simple schedule
+    beta_start: 0.0002
+    beta_end: 0.015
+  
+  # Minimal denoiser for speed
+  denoiser_config:
+    hidden_dim: 320  # Small hidden dim
+    num_heads: 4
+    num_layers: 2  # Very shallow
+    dropout: 0.08
+    use_cross_attention: false  # Disable for speed
+    ffn_multiplier: 2
+  
+  # Simple regression head
+  regression_hidden_dims: [320, 160, 80]  # Shallow
+  dropout: 0.1
+  use_batch_norm: false  # Skip for simplicity
+  activation: "relu"  # Fast activation
+
+# Training configuration - Rapid iteration
+training:
+  num_epochs: 20  # Fewer epochs for quick results
+  learning_rate: 3e-4  # Higher LR for fast convergence
+  weight_decay: 0.001  # Minimal regularization
+  gradient_accumulation_steps: 4  # Effective batch size = 32
+  gradient_clip: 2.0  # Looser clipping
+  
+  # EXPERIMENT 2: Loss Functions
+  # Uncomment one at a time
+  
+  # Option A: MSE
+  loss:
+    type: "mse"
+    reduction: "mean"
+  
+  # Option B: Huber
+  # loss:
+  #   type: "huber"
+  #   delta: 1.0
+  
+  # Option C: LogCosh
+  # loss:
+  #   type: "logcosh"
+  
+  # Option D: Quantile
+  # loss:
+  #   type: "quantile"
+  #   quantile: 0.5
+  
+  # Simple scheduler for fast convergence
+  scheduler:
+    type: "step"
+    step_size: 5
+    gamma: 0.5
+    min_lr: 1e-5
+  
+  # Fast optimizer
+  optimizer:
+    type: "adam"  # Adam instead of AdamW for speed
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  # Aggressive early stopping for rapid iteration
+  early_stopping:
+    enabled: true
+    patience: 3  # Very short patience
+    min_delta: 0.001
+    mode: "max"
+    metric: "val_r2"
+  
+  use_amp: false  # Disable AMP for small model
+  
+  # EXPERIMENT 3: Regularization Strategies
+  # Enable different combinations
+  regularization:
+    dropout: 0.1  # Base dropout
+    # dropconnect: 0.0  # Uncomment to test
+    # stochastic_depth: 0.0  # Uncomment to test
+    # l1_lambda: 0.0  # Uncomment to test
+    l2_lambda: 0.001  # Base L2
+
+# EXPERIMENT 4: Time Step Sampling
+# Different configurations to test
+timestep_experiments:
+  uniform:
+    steps: [0, 250, 500, 750, 999]
+    description: "Uniform sampling"
+  
+  exponential:
+    steps: [0, 100, 300, 600, 999]
+    description: "Exponentially increasing gaps"
+  
+  early_focus:
+    steps: [0, 50, 100, 200, 999]
+    description: "Focus on early timesteps"
+  
+  late_focus:
+    steps: [0, 700, 800, 900, 999]
+    description: "Focus on late timesteps"
+  
+  adaptive:
+    initial: [0, 499]
+    add_per_epoch: 1
+    max_steps: 5
+    description: "Dynamically add timesteps"
+
+# Cross-validation - Fast settings
+cross_validation:
+  enabled: true
+  num_folds: 3  # Only 3 folds for speed
+  stratify: false
+  shuffle: true
+  random_state: 999
+  
+  save_fold_models: false  # Don't save for speed
+  ensemble_method: "mean"  # Simple averaging
+
+# Evaluation - Minimal metrics for speed
+evaluation:
+  metrics: ["r2", "rmse", "pearson"]  # Only essential metrics
+  save_predictions: false  # Don't save for speed
+  plot_results: false  # Skip plotting
+  
+  # Quick evaluation
+  evaluate_ensemble: false  # Skip ensemble eval
+  compare_individual_folds: false
+
+# A/B Testing Framework
+ab_testing:
+  enabled: true
+  test_name: "feature_fusion_comparison"
+  
+  # Variants to test
+  variants:
+    - name: "concat"
+      config_override:
+        model.feature_fusion: "concat"
+    - name: "attention"
+      config_override:
+        model.feature_fusion: "attention"
+    - name: "gated"
+      config_override:
+        model.feature_fusion: "gated"
+  
+  # Test settings
+  runs_per_variant: 3  # Run each variant 3 times
+  metric: "val_r2"  # Metric to compare
+  
+  # Statistical testing
+  statistical_test: "anova"  # ANOVA for multiple variants
+  significance_level: 0.05
+
+# Hyperparameter search (optional)
+hyperparam_search:
+  enabled: false  # Enable for hyperparameter tuning
+  method: "random"  # Random search for speed
+  n_trials: 10
+  
+  search_space:
+    learning_rate: [1e-4, 1e-3]
+    dropout: [0.05, 0.2]
+    lora_r: [4, 8, 16]
+    batch_size: [4, 8, 16]
+
+# Logging - Minimal for speed
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 100  # Less frequent logging
+  
+  # Experiment tracking
+  track_experiments: true
+  experiment_db: "outputs/gpu5_experiments/results.json"
+  
+# GPU configuration
+gpu:
+  device_id: 5  # Use GPU 5
+  fp16_opt_level: "O0"  # No mixed precision
+  
+# Speed optimizations
+speed_optimizations:
+  compile_model: false  # torch.compile if available
+  use_channels_last: false  # Memory format optimization
+  benchmark_cudnn: true  # Enable CuDNN benchmarking
+  deterministic: false  # Non-deterministic for speed
+  
+# Quick experiment presets
+presets:
+  ultra_fast:
+    training.num_epochs: 10
+    data.max_length: 400
+    model.denoiser_config.num_layers: 1
+    cross_validation.num_folds: 2
+  
+  balanced:
+    training.num_epochs: 15
+    data.max_length: 600
+    model.denoiser_config.num_layers: 2
+    cross_validation.num_folds: 3
+  
+  thorough:
+    training.num_epochs: 25
+    data.max_length: 800
+    model.denoiser_config.num_layers: 3
+    cross_validation.num_folds: 5

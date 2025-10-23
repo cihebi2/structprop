@@ -1,0 +1,158 @@
+# 全量数据训练配置
+# 使用2679个序列和已预测的ESMFold结构进行训练
+
+model:
+  type: "StructDiff"
+  
+  # ESM2编码器 - 使用更大的模型
+  encoder_config:
+    model_name: "facebook/esm2_t33_650M_UR50D"  # 650M参数模型
+    use_lora: true  # 使用LoRA高效微调
+    lora_r: 16
+    lora_alpha: 32
+    lora_dropout: 0.1
+    hidden_dim: 1280  # t33模型的隐藏维度
+    freeze_base: true  # 冻结基础模型
+
+  # 结构编码器 - 启用！
+  structure_encoder_config:
+    enable: true  # 启用结构特征
+    input_dim: 15  # 3D坐标 + 额外特征
+    hidden_dim: 256
+    num_layers: 3
+    dropout: 0.1
+    use_distance_matrix: true
+    use_angles: true
+    pool_type: "mean"
+
+  # 扩散模型
+  diffusion_config:
+    num_timesteps: 1000
+    schedule_type: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+    
+  # 去噪网络
+  denoiser_config:
+    hidden_dim: 512
+    num_layers: 6
+    num_heads: 8
+    dropout: 0.1
+    use_cross_attention: true  # 使用交叉注意力融合结构特征
+    
+  # 预测头
+  prediction_head_config:
+    hidden_dims: [512, 256, 128]
+    dropout: 0.2
+    output_dim: 1
+
+# 数据配置
+data:
+  train_path: "data/esol_train.csv"
+  val_path: "data/esol_val.csv"
+  test_path: "data/esol_test.csv"
+  
+  # 使用预计算的结构缓存
+  use_structures: true
+  structure_cache_dir: "cache/structures_optimized"
+  
+  # 数据处理
+  max_sequence_length: 512
+  sequence_column: "sequence"
+  target_column: "y"
+  
+  # 数据划分（总共2679个序列）
+  train_split: 0.8  # 2143个
+  val_split: 0.1    # 268个
+  test_split: 0.1   # 268个
+
+# 训练配置
+training:
+  # 基本参数
+  num_epochs: 50
+  batch_size: 8  # 实际批次大小
+  gradient_accumulation_steps: 2  # 累积梯度，等效批次大小16
+  
+  # 优化器
+  optimizer:
+    type: "AdamW"
+    learning_rate: 1e-5  # 降低学习率
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  # 学习率调度
+  scheduler:
+    type: "cosine"
+    warmup_steps: 500
+    min_lr: 1e-7
+  
+  # 训练策略
+  mixed_precision: true  # 混合精度训练
+  gradient_clip_val: 1.0
+  
+  # 早停
+  early_stopping:
+    enable: true
+    patience: 10
+    min_delta: 0.001
+    mode: "min"  # 监控验证损失
+  
+  # 检查点
+  checkpoint:
+    save_top_k: 3
+    monitor: "val_loss"
+    mode: "min"
+    save_every_n_epochs: 5
+  
+  # 日志
+  logging:
+    log_every_n_steps: 10
+    use_tensorboard: true
+    tensorboard_dir: "outputs/full_training/tensorboard"
+
+# 扩散采样配置
+diffusion_sampling:
+  timesteps_to_use: [0, 250, 500, 750, 999]  # 使用5个时间步
+  guidance_scale: 1.0  # 无分类器引导强度
+
+# 评估配置
+evaluation:
+  metrics:
+    - "r2_score"
+    - "rmse"
+    - "mae"
+    - "pearson"
+    - "spearman"
+  
+  # 独立测试集
+  external_test_sets:
+    - name: "S.cerevisiae"
+      path: "data/S.cerevisiae_test.csv"
+      structure_cache_dir: "cache/structures_scerevisiae"
+
+# 增强技术
+augmentation:
+  # 序列增强
+  mask_probability: 0.15  # 随机掩码
+  noise_level: 0.1  # 添加噪声
+  
+  # 结构增强
+  structure_noise: 0.05  # 结构坐标噪声
+  dropout_structure: 0.1  # 随机丢弃结构特征
+
+# 设备配置
+device:
+  gpu_id: 0
+  num_workers: 4
+  pin_memory: true
+
+# 输出配置  
+output:
+  output_dir: "outputs/full_training"
+  experiment_name: "esol_full_2679_with_structures"
+  save_predictions: true
+  save_attention_weights: false
+
+# 随机种子
+seed: 42

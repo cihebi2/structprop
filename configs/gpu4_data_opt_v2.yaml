@@ -1,0 +1,113 @@
+# GPU 4: Data Optimization Configuration V2
+# Simplified version focusing on data augmentation
+# Uses existing 6-layer architecture with better regularization
+
+experiment:
+  name: "esol_gpu4_data_opt_v2"
+  output_dir: "outputs/gpu4_data_opt_v2"
+  seed: 4242
+  save_frequency: 5
+  num_folds: 5
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 3
+  num_workers: 4
+  max_length: 1024
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu4"
+
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  use_diffusion: true
+  freeze_encoder: false
+  
+  use_lora: true
+  lora_r: 24
+  lora_alpha: 48
+  lora_dropout: 0.2  # Higher dropout
+  lora_target_modules: ["query", "value"]
+  
+  time_steps: [0, 100, 300, 500, 700, 900, 999]
+  feature_fusion: "attention"
+  
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.025
+  
+  # Keep 6-layer denoiser with strong regularization
+  denoiser_config:
+    hidden_dim: 480
+    num_heads: 8
+    num_layers: 6
+    dropout: 0.25  # Very high dropout
+    use_cross_attention: true
+    attention_dropout: 0.25
+    ffn_multiplier: 4
+  
+  regression_hidden_dims: [480, 384, 256, 128, 64]
+  dropout: 0.25  # Strong regularization
+  use_batch_norm: true
+
+training:
+  num_epochs: 45  # Extended training
+  learning_rate: 8e-5
+  weight_decay: 0.025  # Strong weight decay
+  gradient_accumulation_steps: 11
+  gradient_clip: 0.3  # Tighter clipping
+  
+  early_stopping:
+    enabled: true
+    patience: 12
+    min_delta: 0.0004
+    mode: "max"
+    metric: "val_r2"
+  
+  loss:
+    type: "huber"
+    huber_delta: 0.4
+  
+  scheduler:
+    type: "cosine"
+    min_lr: 5e-7
+    warmup_steps: 600
+  
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.98]
+    eps: 1e-6
+  
+  use_amp: true
+
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 4242
+  save_fold_models: true
+  ensemble_method: "weighted"
+  ensemble_weights: "auto"
+
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 200
+
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 25
+
+gpu:
+  device_id: 4
+  fp16_opt_level: "O1"

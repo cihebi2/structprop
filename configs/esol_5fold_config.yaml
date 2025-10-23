@@ -1,0 +1,54 @@
+# Configuration for 5-fold cross-validation training on eSol dataset
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  structure_cache_dir: "cache/structures_optimized"
+  use_structures: true
+  max_length: 512
+  
+model:
+  # Use ESM2-35M model for better balance between performance and memory
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  use_lora: true
+  lora_r: 16
+  lora_alpha: 32
+  dropout_rate: 0.1
+  
+training:
+  num_folds: 5
+  num_epochs: 50
+  batch_size: 8
+  gradient_accumulation_steps: 4  # Effective batch size = 32
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  warmup_steps: 500
+  early_stopping_patience: 10
+  use_amp: true  # Mixed precision training
+  use_ema: true  # Exponential moving average
+  num_workers: 4
+  seed: 42
+  output_dir: "outputs/esol_5fold_cv"
+  
+diffusion:
+  # Timesteps for diffusion feature extraction
+  timesteps: [0, 250, 500, 750, 999]
+  feature_dim: 256
+  
+loss:
+  type: "mse"  # Options: mse, mae, huber
+  huber_delta: 1.0
+  
+evaluation:
+  metrics:
+    - r2
+    - rmse
+    - mae
+    - pearson
+    - spearman
+    - mse
+  
+logging:
+  log_interval: 10
+  save_interval: 5
+  tensorboard: true

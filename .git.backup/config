@@ -1,0 +1,17 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+[user]
+	name = cihebi
+	email = cihebi@163.com
+[remote "origin"]
+	url = git@github.com:cihebi2/StructDiff.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "main"]
+	remote = origin
+	merge = refs/heads/main
+[remote "structprop"]
+	url = https://github.com/cihebi2/structprop.git
+	fetch = +refs/heads/*:refs/remotes/structprop/*

@@ -1,0 +1,108 @@
+# Python缓存文件
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+.coverage
+.pytest_cache/
+
+# 模型权重和检查点（排除所有模型文件）
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.bin
+*.pb
+*.model
+checkpoints/
+models/
+outputs/*/checkpoints/
+outputs/*/models/
+best_model*.pth
+best_model*.pt
+
+# 深度学习特征缓存文件
+cache/
+structure_cache/
+*.pkl
+*.pickle
+*.npy
+*.npz
+*.h5
+*.hdf5
+data/processed/structure_cache/
+data/processed/cache/
+
+# 保留重要的配置和结果JSON文件
+!evaluation_results*.json
+!data/processed/dataset_stats.json
+!data/processed/length_distributions.json
+!data/processed/statistics.json
+!structure_cache/cache_index.json
+!gpu_optimization_report*.json
+!configs/*.json
+
+# 日志文件
+*.log
+*.out
+outputs/*/training.log
+outputs/*/console.log
+precompute.log
+structure_precompute.log
+structure_training*.log
+tensorboard/
+outputs/*/tensorboard/
+
+# 大型数据文件
+*.csv
+*.tsv
+*.fasta
+*.fa
+data/raw/
+data/processed/*.csv
+data/processed/*.tsv
+
+# 保留示例和配置数据
+!data/sample/
+!data/examples/
+!configs/
+
+# 输出目录（但保留结构）
+outputs/
+runs/
+results/
+wandb/
+
+# 临时文件
+*.tmp
+*.temp
+*~
+.DS_Store
+Thumbs.db
+
+# IDE文件
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 环境文件
+.env
+.venv
+env/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
+
+# 其他大文件
+=0.26.0
+
+# Embedded repositories
+StructDiff-7.0.0/

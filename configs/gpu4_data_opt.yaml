@@ -1,0 +1,216 @@
+# GPU 4: Data Optimization Configuration
+# Focus: Advanced data strategies for handling long sequences
+# Based on analysis showing 100% data may introduce noise
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu4_data_opt"
+  output_dir: "outputs/gpu4_data_opt"
+  seed: 4242
+  save_frequency: 5
+  num_folds: 5
+
+# Data configuration - OPTIMIZED
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 3
+  num_workers: 4
+  max_length: 1024  # Keep full coverage but with special handling
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu4"
+  
+  # Stratified sampling by sequence length
+  stratified_sampling:
+    enabled: true
+    bins: [0, 400, 700, 950, 1024]
+    weights: [1.0, 1.0, 1.0, 0.5]  # Down-weight longest sequences
+    
+  # Sequence-level augmentation
+  augmentation:
+    enabled: true
+    
+    # Random cropping for long sequences
+    random_crop:
+      enabled: true
+      min_crop_ratio: 0.9  # Keep at least 90%
+      max_crop_ratio: 1.0
+      apply_prob: 0.3
+      
+    # Mixup with careful handling
+    mixup:
+      enabled: true
+      alpha: 0.4  # Stronger mixup
+      apply_prob: 0.5
+      
+    # CutMix for diversity
+    cutmix:
+      enabled: true
+      alpha: 1.0
+      apply_prob: 0.3
+      
+    # Random masking
+    random_masking:
+      enabled: true
+      mask_ratio: 0.15
+      apply_prob: 0.2
+  
+  # Data cleaning
+  outlier_detection:
+    enabled: true
+    method: "isolation_forest"
+    contamination: 0.02  # Remove 2% outliers
+    
+  # Balanced sampling
+  balanced_sampling:
+    enabled: true
+    strategy: "importance"  # Sample based on prediction difficulty
+
+# Model configuration
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t12_35M_UR50D"
+  use_diffusion: true
+  freeze_encoder: false
+  
+  # LoRA configuration
+  use_lora: true
+  lora_r: 24
+  lora_alpha: 48
+  lora_dropout: 0.15
+  lora_target_modules: ["query", "value"]
+  
+  # Diffusion feature extraction
+  time_steps: [0, 100, 300, 500, 700, 900, 999]
+  feature_fusion: "attention"
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.025
+    
+    # Noise augmentation
+    noise_augmentation:
+      enabled: true
+      min_scale: 0.9
+      max_scale: 1.1
+  
+  # Denoiser - Keep 6 layers but with regularization
+  denoiser_config:
+    hidden_dim: 480
+    num_heads: 8
+    num_layers: 6
+    dropout: 0.2  # Increased dropout
+    use_cross_attention: true
+    attention_dropout: 0.2
+    ffn_multiplier: 4
+    
+    # Stochastic depth
+    stochastic_depth:
+      enabled: true
+      drop_rate: 0.1
+  
+  # Regression head with strong regularization
+  regression_hidden_dims: [480, 384, 256, 128, 64]
+  dropout: 0.2
+  use_batch_norm: true
+  
+  # Label smoothing
+  label_smoothing: 0.15  # Stronger smoothing
+
+# Training configuration
+training:
+  num_epochs: 40
+  learning_rate: 8e-5
+  weight_decay: 0.02  # Stronger weight decay
+  gradient_accumulation_steps: 11  # Effective batch = 33
+  gradient_clip: 0.5
+  
+  # Curriculum learning
+  curriculum_learning:
+    enabled: true
+    strategy: "length"  # Start with shorter sequences
+    warmup_epochs: 5
+    
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 12
+    min_delta: 0.0005
+    mode: "max"
+    metric: "val_r2"
+    restore_best_weights: true
+  
+  # Loss configuration
+  loss:
+    type: "huber"
+    huber_delta: 0.5
+  
+  # Scheduler with warm restarts
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+    warmup_steps: 400
+  
+  # Optimizer
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.98]
+    eps: 1e-6
+  
+  # Mixed precision
+  use_amp: true
+  
+  # EMA
+  ema:
+    enabled: true
+    decay: 0.996
+    
+  # Knowledge distillation from ensemble
+  knowledge_distillation:
+    enabled: false  # Can enable if have teacher model
+    teacher_path: null
+    temperature: 3.0
+    alpha: 0.5
+
+# Cross-validation with stratification
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: true  # Stratify by sequence length bins
+  stratify_bins: [0, 400, 700, 950, 1024]
+  shuffle: true
+  random_state: 4242
+  save_fold_models: true
+  ensemble_method: "weighted"
+  ensemble_weights: "performance"  # Weight by validation score
+
+# Evaluation
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 200
+  
+  # Additional analysis
+  analyze_by_length: true
+  length_bins: [0, 400, 700, 950, 1024]
+
+# Logging
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 25
+  log_gradients: true
+  log_weights: true
+
+# GPU configuration
+gpu:
+  device_id: 4
+  fp16_opt_level: "O1"

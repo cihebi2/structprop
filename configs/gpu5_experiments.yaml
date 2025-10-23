@@ -1,0 +1,152 @@
+# GPU 5: 快速实验配置
+# 目标: 快速测试关键超参数对R²和RMSE的影响
+
+model:
+  encoder_name: "facebook/esm2_t6_8M_UR50D"  # 轻量模型快速迭代
+  hidden_dim: 320
+  num_heads: 8
+  
+  # 去噪器配置 - 轻量但高效
+  denoiser_config:
+    hidden_dim: 320  # Added missing hidden_dim
+    num_heads: 8  # Added missing num_heads
+    num_layers: 3
+    dim_feedforward: 1280
+    dropout: 0.1
+    activation: "gelu"
+    use_cross_attention: false  # No structure for eSol task
+    use_residual: true
+    use_layer_norm: true
+  
+  # 扩散配置 - 减少时间步加速
+  diffusion_config:
+    num_timesteps: 300
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # 时间步采样
+  time_steps: [0, 100, 200, 299]
+  feature_fusion: "concat"  # 简单快速
+  
+  # LoRA配置
+  use_lora: true
+  lora_r: 8  # 小秩快速训练
+  lora_alpha: 16
+  lora_dropout: 0.05
+
+# 实验配置 - 多组超参数测试
+experiments:
+  # 实验1: 批大小对性能的影响
+  batch_size_test:
+    enabled: true
+    values: [8, 16, 32, 64]
+    epochs_per_test: 10
+    
+  # 实验2: 学习率搜索
+  learning_rate_test:
+    enabled: true
+    values: [3e-5, 5e-5, 7e-5, 1e-4]
+    epochs_per_test: 10
+    
+  # 实验3: 正则化强度
+  weight_decay_test:
+    enabled: true
+    values: [0.001, 0.005, 0.01, 0.02]
+    epochs_per_test: 10
+    
+  # 实验4: 损失函数组合
+  loss_function_test:
+    enabled: true
+    configs:
+      - name: "mse_only"
+        mse: 1.0
+      - name: "mse_mae"
+        mse: 0.7
+        mae: 0.3
+      - name: "huber"
+        huber: 1.0
+        huber_delta: 0.5
+      - name: "log_cosh"
+        log_cosh: 1.0
+    epochs_per_test: 10
+
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  min_length: 5  # 最小序列长度
+  max_length: 600  # 减少长度加速
+  batch_size: 16  # 默认批大小
+  num_workers: 4
+  normalize_targets: true  # 标准化目标值
+  
+  # 快速数据加载
+  pin_memory: true
+  prefetch_factor: 2
+
+training:
+  num_epochs: 10  # 短周期快速评估
+  learning_rate: 7e-5  # 默认学习率
+  weight_decay: 0.01  # 默认权重衰减
+  gradient_accumulation_steps: 2  # 较少累积
+  
+  # 损失函数（默认）
+  loss_type: "mse"
+  
+  # 优化器
+  optimizer: "adamw"
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1e-8
+  
+  # 学习率调度
+  scheduler: "constant"  # 固定学习率用于公平比较
+  
+  # 训练技巧
+  gradient_clip: 1.0
+  use_amp: true  # 必须开启加速
+  
+  # 快速评估
+  eval_steps: 50  # 频繁评估
+  
+  # 早停配置
+  early_stopping: false  # 实验模式不早停
+
+# Cross-validation settings
+cross_validation:
+  num_folds: 5
+  stratified: false  # For regression
+  shuffle: true  # Shuffle before splitting
+  random_state: 45
+
+experiment:
+  name: "esol_gpu5_hyperparameter_search"
+  project_name: "esol_solubility"
+  run_name: "gpu5_experiments"
+  run_description: "Hyperparameter search experiments"
+  output_dir: "outputs/gpu5_experiments"
+  seed: 45
+  save_best_only: false  # 保存所有结果
+  save_frequency: 5
+  eval_frequency: 1
+  
+  # 评估指标
+  primary_metrics: ["r2", "rmse"]
+  log_interval: 20  # 频繁记录
+  
+  # 实验追踪
+  track_experiments: true
+  experiment_log: "hyperparameter_results.csv"
+  
+  # 快速模式
+  fast_mode: true
+  skip_validation: false
+  
+  # 结果汇总
+  auto_summarize: true
+  summary_format: "markdown"
+  
+  # TensorBoard配置
+  use_tensorboard: true
+  log_gradients: false  # 关闭以加速
+  log_weights: false

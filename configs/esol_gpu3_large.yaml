@@ -1,0 +1,121 @@
+# Configuration for GPU 3: Large ESM2-150M model with max_length=1024
+# This configuration uses the largest ESM2 model for maximum capacity
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu3_large_model"
+  output_dir: "outputs/gpu3_large"
+  seed: 42
+  save_frequency: 10  # Save less frequently due to larger model
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 2  # Very small batch size due to large model and long sequences
+  num_workers: 4  # Number of dataloader workers
+  max_length: 1024  # Use full data (100% coverage)
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu3"
+
+# Model configuration - Large ESM2-150M
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t30_150M_UR50D"  # Large 150M parameter model
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 32  # Higher rank for large model
+  lora_alpha: 64
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value", "key"]  # Target more modules
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 200, 400, 600, 800, 999]  # More timesteps for better features
+  feature_fusion: "attention"  # How to fuse multi-timestep features
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser configuration - Standard depth
+  denoiser_config:
+    hidden_dim: 640  # Match ESM2-150M output dimension
+    num_heads: 10
+    num_layers: 4  # Standard depth
+    dropout: 0.15
+    use_cross_attention: true  # Enable structure features
+  
+  # Regression head configuration
+  regression_hidden_dims: [640, 320, 160, 80]  # Deeper head for large model
+  dropout: 0.15
+
+# Training configuration
+training:
+  num_epochs: 25  # Fewer epochs due to larger model capacity
+  learning_rate: 5e-5  # Lower LR for large model
+  weight_decay: 0.01
+  gradient_accumulation_steps: 16  # High accumulation for effective batch size = 32
+  gradient_clip: 1.0
+  
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 5  # Shorter patience due to slower training
+    min_delta: 0.001
+    mode: "max"  # For R2
+    metric: "val_r2"  # Monitor validation R2
+  
+  # Loss configuration
+  loss:
+    type: "mse"  # Mean squared error
+    huber_delta: 1.0
+  
+  # Scheduler configuration
+  scheduler:
+    type: "cosine"
+    min_lr: 1e-6
+    warmup_steps: 500  # Longer warmup for large model
+  
+  use_amp: true  # Mixed precision training is essential for large model
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false  # Don't stratify for regression
+  shuffle: true
+  random_state: 42
+  
+  # Fold-specific settings
+  save_fold_models: true  # Save each fold's best model
+  ensemble_method: "mean"  # How to combine predictions
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+  
+  # Ensemble evaluation
+  evaluate_ensemble: true
+  compare_individual_folds: true
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 50  # Log less frequently due to slower training
+  
+# GPU-specific configuration
+gpu:
+  device_id: 3  # Use GPU 3
+  fp16_opt_level: "O2"  # Aggressive mixed precision for memory savings

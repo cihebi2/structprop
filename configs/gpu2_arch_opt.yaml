@@ -1,0 +1,163 @@
+# GPU 2: Architecture Optimization Configuration
+# Focus: 4-layer denoiser with enhanced feature fusion
+# Based on GPU 3's successful architecture but with improvements
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu2_arch_opt"
+  output_dir: "outputs/gpu2_arch_opt"
+  seed: 2024
+  save_frequency: 5
+  num_folds: 5
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"
+  test_path: "data/eSol_test.csv"
+  batch_size: 4  # Slightly larger batch
+  num_workers: 4
+  max_length: 1024  # Full data coverage
+  min_length: 20
+  normalize_targets: false
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu2"
+  
+  # Data augmentation
+  augmentation:
+    enabled: true
+    mixup_alpha: 0.3
+    cutmix_prob: 0.2
+    random_masking: 0.1
+
+# Model configuration - Optimized architecture
+model:
+  type: "diffusion_enhanced"
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # 35M model
+  use_diffusion: true
+  freeze_encoder: false
+  
+  # LoRA configuration
+  use_lora: true
+  lora_r: 32  # Increased rank
+  lora_alpha: 64
+  lora_dropout: 0.15
+  lora_target_modules: ["query", "value", "key"]  # Include key
+  
+  # Diffusion feature extraction
+  time_steps: [0, 50, 150, 350, 650, 999]  # Non-uniform sampling
+  feature_fusion: "weighted_attention"  # Advanced fusion
+  
+  # Feature pyramid for multi-scale
+  feature_pyramid:
+    enabled: true
+    scales: [1.0, 0.5, 0.25]
+    fusion_method: "concat"
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"  # Best performing
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Denoiser - OPTIMIZED 4 LAYERS
+  denoiser_config:
+    hidden_dim: 512  # Wider network
+    num_heads: 8
+    num_layers: 4  # Reduced from 6
+    dropout: 0.15
+    use_cross_attention: true
+    attention_dropout: 0.15
+    ffn_multiplier: 4
+    
+    # Additional optimizations
+    use_residual: true
+    use_layer_norm: true
+    layer_norm_eps: 1e-5
+    activation: "gelu"
+    
+    # Attention enhancements
+    use_rotary_embeddings: true
+    use_flash_attention: false  # Set true if available
+  
+  # Regression head
+  regression_hidden_dims: [512, 384, 256, 128]
+  dropout: 0.15
+  use_batch_norm: true
+  
+  # Label smoothing
+  label_smoothing: 0.1
+
+# Training configuration
+training:
+  num_epochs: 40  # Extended training
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  gradient_accumulation_steps: 8  # Effective batch = 32
+  gradient_clip: 0.5
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 10  # Increased patience
+    min_delta: 0.0005
+    mode: "max"
+    metric: "val_r2"
+    restore_best_weights: true
+  
+  # Loss configuration
+  loss:
+    type: "huber"  # Use Huber loss for robustness
+    huber_delta: 0.5
+  
+  # Advanced scheduler
+  scheduler:
+    type: "cosine"
+    # Cosine annealing parameters
+    min_lr: 1e-6
+    warmup_steps: 500
+  
+  # Optimizer
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  # Mixed precision
+  use_amp: true
+  
+  # EMA
+  ema:
+    enabled: true
+    decay: 0.995
+
+# Cross-validation
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 2024
+  save_fold_models: true
+  ensemble_method: "weighted"
+  ensemble_weights: "auto"
+
+# Evaluation
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman"]
+  save_predictions: true
+  plot_results: true
+  evaluate_ensemble: true
+  bootstrap_confidence: true
+  n_bootstrap: 100
+
+# Logging
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 20
+
+# GPU configuration
+gpu:
+  device_id: 2
+  fp16_opt_level: "O1"

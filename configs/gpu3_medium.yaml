@@ -1,0 +1,220 @@
+# Configuration for GPU 3: Medium Model (ESM2-35M with enhanced architecture)
+# Memory-optimized configuration to avoid OOM issues
+
+# Experiment configuration
+experiment:
+  name: "esol_gpu3_medium"
+  output_dir: "outputs/gpu3_medium"
+  seed: 789  # Different seed
+  save_frequency: 8  # Save less frequently
+  num_folds: 5  # 5-fold cross-validation
+
+# Data configuration
+data:
+  train_path: "data/eSol_train.csv"  # Full training set for CV
+  test_path: "data/eSol_test.csv"    # Independent test set
+  batch_size: 3  # Small batch size to avoid OOM
+  num_workers: 4  # Number of dataloader workers
+  max_length: 900  # Cover 99% of sequences
+  min_length: 20    # Minimum sequence length
+  normalize_targets: false  # Don't normalize solubility values
+  use_structures: true
+  structure_cache_dir: "cache/structures_gpu3"
+  
+  # Dynamic batching for memory efficiency
+  dynamic_batching:
+    enabled: true
+    max_tokens: 2400  # Maximum tokens per batch
+    sort_by_length: true
+
+# Model configuration - Enhanced ESM2-35M (Medium complexity)
+model:
+  type: "diffusion_enhanced"  # Use diffusion-enhanced regression
+  encoder_name: "facebook/esm2_t12_35M_UR50D"  # Use 35M to avoid OOM
+  use_diffusion: true  # Enable diffusion-enhanced regression
+  freeze_encoder: false  # Fine-tune the encoder
+  
+  # LoRA configuration for efficient fine-tuning
+  use_lora: true
+  lora_r: 28  # Higher rank for more capacity
+  lora_alpha: 56
+  lora_dropout: 0.1
+  lora_target_modules: ["query", "value", "key", "dense"]  # Target more modules
+  
+  # Diffusion feature extraction settings
+  time_steps: [0, 200, 400, 600, 800, 999]  # Balanced timesteps
+  feature_fusion: "gated"  # Gated fusion mechanism
+  
+  # Diffusion settings
+  diffusion_config:
+    num_timesteps: 1000
+    noise_schedule: "cosine"  # Use cosine schedule
+    beta_start: 0.0001
+    beta_end: 0.02
+  
+  # Enhanced Denoiser - 4 layers with advanced features
+  denoiser_config:
+    hidden_dim: 480  # Match ESM2-35M
+    num_heads: 10  # More attention heads
+    num_layers: 4  # Medium depth
+    dropout: 0.1
+    use_cross_attention: true
+    
+    # Advanced attention mechanisms
+    attention_type: "multi_scale"  # Multi-scale attention
+    attention_dropout: 0.1
+    use_rotary_embeddings: true  # RoPE
+    
+    # FFN improvements
+    ffn_multiplier: 3
+    ffn_activation: "swish"  # Swish activation
+    use_glu: true  # Gated Linear Units
+    
+    # Normalization
+    norm_type: "layer_norm"
+    norm_eps: 1e-5
+    
+  # Regression head - Sophisticated design
+  regression_hidden_dims: [480, 384, 288, 192, 96, 48]  # Very deep
+  dropout: 0.12
+  use_batch_norm: true
+  use_layer_norm: true  # Both BN and LN
+  activation: "mish"  # Mish activation
+  
+  # Skip connections in regression head
+  use_skip_connections: true
+  skip_connection_dims: [1, 3, 5]  # Connect layers 1->3, 3->5
+
+# Training configuration - Memory-efficient
+training:
+  num_epochs: 30
+  learning_rate: 7e-5
+  weight_decay: 0.01
+  gradient_accumulation_steps: 11  # Effective batch size = 33
+  gradient_clip: 0.8
+  
+  # Memory optimization
+  gradient_checkpointing:
+    enabled: true
+    checkpoint_layers: [2, 4]  # Checkpoint every 2 layers
+  
+  # Loss configuration
+  loss:
+    type: "adaptive"  # Adaptive loss
+    base_loss: "mse"
+    adaptive_beta: 0.5  # Adaptation rate
+    uncertainty_weight: true  # Weight by uncertainty
+  
+  # Scheduler - Step LR for compatibility
+  scheduler:
+    type: "step"
+    step_size: 10
+    gamma: 0.5
+    min_lr: 1e-6
+  
+  # Optimizer
+  optimizer:
+    type: "adamw"
+    betas: [0.9, 0.999]
+    eps: 1e-8
+    correct_bias: true  # Bias correction
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 8
+    min_delta: 0.0007
+    mode: "max"
+    metric: "val_r2"
+  
+  # Knowledge Distillation from GPU 2 best model
+  knowledge_distillation:
+    enabled: true
+    teacher_checkpoint: "outputs/esol_5fold_cv_20250824_104255/fold_1/best_model.pth"
+    temperature: 3.0
+    alpha: 0.3  # 30% distillation, 70% true labels
+    distill_features: true  # Also distill intermediate features
+    feature_layers: [2, 4, 6]  # Layers to distill
+  
+  use_amp: true  # Mixed precision
+  amp_opt_level: "O2"  # More aggressive optimization
+
+# Cross-validation configuration
+cross_validation:
+  enabled: true
+  num_folds: 5
+  stratify: false
+  shuffle: true
+  random_state: 789
+  
+  # Fold-specific settings
+  save_fold_models: true
+  ensemble_method: "stacking"  # Use stacking
+  
+  # Meta-learner for stacking
+  meta_learner:
+    type: "ridge"
+    alpha: 1.0
+    fit_intercept: true
+
+# Evaluation configuration
+evaluation:
+  metrics: ["r2", "rmse", "mae", "pearson", "spearman", "max_error", "explained_variance"]
+  save_predictions: true
+  plot_results: true
+  
+  # Advanced evaluation
+  cross_dataset_eval:
+    enabled: false  # Can enable if other datasets available
+    datasets: []
+  
+  # Error analysis
+  error_analysis:
+    enabled: true
+    analyze_outliers: true
+    outlier_threshold: 2.5  # Standard deviations
+    save_error_plots: true
+
+# Logging configuration
+logging:
+  use_tensorboard: true
+  use_wandb: false
+  log_frequency: 40  # Less frequent due to memory
+  log_memory_usage: true  # Monitor memory
+  
+# GPU-specific configuration
+gpu:
+  device_id: 3  # Use GPU 3
+  fp16_opt_level: "O2"  # Aggressive mixed precision
+  
+  # Memory management
+  memory_efficient_mode: true
+  clear_cache_frequency: 50  # Clear cache every 50 batches
+  
+# Experimental features
+experimental:
+  # Gradient accumulation with dynamic adjustment
+  dynamic_accumulation:
+    enabled: true
+    min_accumulation: 8
+    max_accumulation: 16
+    adjust_by: "memory"  # Adjust based on memory usage
+  
+  # Progressive training
+  progressive_training:
+    enabled: true
+    initial_max_length: 500
+    final_max_length: 900
+    increase_epoch: 10  # Start increasing at epoch 10
+    
+  # Curriculum learning
+  curriculum_learning:
+    enabled: true
+    strategy: "length"  # Start with shorter sequences
+    warmup_epochs: 5
+    
+  # Model pruning (post-training)
+  pruning:
+    enabled: false
+    sparsity: 0.1  # 10% sparsity
+    structured: true  # Structured pruning
